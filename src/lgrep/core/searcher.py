@@ -22,11 +22,23 @@ class SearchHit:
     content: str
     context_before: str | None = None
     context_after: str | None = None
+    # Multi-repo support fields
+    repo_id: str | None = None
+    repo_name: str | None = None
+    repo_url: str | None = None
+    is_agent_file: bool = False
 
     @property
     def score_percent(self) -> float:
         """Return score as a percentage."""
         return self.score * 100
+
+    @property
+    def full_path(self) -> str:
+        """Return the full path including repo name if available."""
+        if self.repo_name:
+            return f"{self.repo_name}/{self.file_path}"
+        return self.file_path
 
 
 class Searcher:
@@ -62,6 +74,8 @@ class Searcher:
         min_score: float | None = None,
         file_pattern: str | None = None,
         context_lines: int = 0,
+        repo_id: str | None = None,
+        agent_files_only: bool = False,
     ) -> list[SearchHit]:
         """Search for content similar to the query.
 
@@ -71,6 +85,8 @@ class Searcher:
             min_score: Minimum similarity score (default from config).
             file_pattern: Optional file path pattern to filter results.
             context_lines: Number of context lines before/after.
+            repo_id: Optional repository ID to filter results.
+            agent_files_only: If True, only return results from agent files.
 
         Returns:
             List of SearchHit objects.
@@ -91,13 +107,28 @@ class Searcher:
         )
 
         hits = []
-        seen_files_lines: set[tuple[str, int, int]] = set()
+        seen_files_lines: set[tuple[str | None, str, int, int]] = set()
 
         for result in results:
             if result.score < min_score:
                 continue
 
-            key = (result.file_path, result.start_line, result.end_line)
+            # Extract repo metadata from result
+            result_repo_id = result.metadata.get("repo_id")
+            result_repo_name = result.metadata.get("repo_name")
+            result_repo_url = result.metadata.get("repo_url")
+            result_is_agent_file = result.metadata.get("is_agent_file", 0) == 1
+
+            # Filter by repo_id if specified
+            if repo_id and result_repo_id != repo_id:
+                continue
+
+            # Filter by agent files if requested
+            if agent_files_only and not result_is_agent_file:
+                continue
+
+            # Include repo_id in dedup key for multi-repo support
+            key = (result_repo_id, result.file_path, result.start_line, result.end_line)
             if key in seen_files_lines:
                 continue
             seen_files_lines.add(key)
@@ -106,9 +137,13 @@ class Searcher:
             context_before = None
             context_after = None
 
+            # For context, we need to resolve the file path
             if context_lines > 0:
-                file_full_path = self.project_path / result.file_path
-                if file_full_path.exists():
+                # Try to find the file in the repo's local path
+                file_full_path = self._resolve_file_path(
+                    result.file_path, result_repo_id
+                )
+                if file_full_path and file_full_path.exists():
                     before_start = max(1, result.start_line - context_lines)
                     before_end = result.start_line - 1
                     if before_end >= before_start:
@@ -135,6 +170,10 @@ class Searcher:
                     content=content,
                     context_before=context_before,
                     context_after=context_after,
+                    repo_id=result_repo_id,
+                    repo_name=result_repo_name,
+                    repo_url=result_repo_url,
+                    is_agent_file=result_is_agent_file,
                 )
             )
 
@@ -142,6 +181,36 @@ class Searcher:
                 break
 
         return hits
+
+    def _resolve_file_path(
+        self, file_path: str, repo_id: str | None
+    ) -> Path | None:
+        """Resolve a file path to its absolute location.
+
+        Args:
+            file_path: Relative file path within a repo.
+            repo_id: Optional repository ID.
+
+        Returns:
+            Absolute path to the file, or None if not found.
+        """
+        # If no repo_id, use the project path
+        if not repo_id:
+            return self.project_path / file_path
+
+        # Try to get the repo's local path from registry
+        try:
+            from lgrep.repo.registry import RepoRegistry
+
+            registry = RepoRegistry()
+            repo = registry.get(repo_id)
+            if repo:
+                return Path(repo.local_path) / file_path
+        except Exception:
+            pass
+
+        # Fallback to project path
+        return self.project_path / file_path
 
     def search_files(
         self,
@@ -215,4 +284,46 @@ def create_searcher(
         vector_store=vector_store,
         config=config,
         project_path=project_path,
+    )
+
+
+def create_global_searcher(
+    config: Config | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+) -> Searcher:
+    """Factory function to create a searcher for the global multi-repo index.
+
+    Args:
+        config: Optional configuration.
+        provider: Optional embedding provider override.
+        model: Optional model override.
+        api_key: Optional API key for API providers.
+
+    Returns:
+        Configured Searcher instance using the global index.
+    """
+    from lgrep.embeddings.api import get_embedding_provider
+    from lgrep.repo.registry import GLOBAL_INDEX_DIR
+    from lgrep.storage.chroma_store import ChromaStore
+
+    if config is None:
+        config = Config.load()
+
+    embedding_provider = get_embedding_provider(
+        provider=provider or config.embedding.provider,
+        model=model or config.embedding.model,
+        api_key=api_key or config.embedding.openai_api_key,
+    )
+
+    # Ensure global index directory exists
+    GLOBAL_INDEX_DIR.mkdir(parents=True, exist_ok=True)
+    vector_store = ChromaStore(persist_directory=GLOBAL_INDEX_DIR)
+
+    return Searcher(
+        embedding_provider=embedding_provider,
+        vector_store=vector_store,
+        config=config,
+        project_path=GLOBAL_INDEX_DIR,  # Not used for file resolution in global mode
     )
