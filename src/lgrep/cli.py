@@ -124,6 +124,12 @@ def search(
         "-a",
         help="Search only agent files (README.md, AGENTS.md, CLAUDE.md)",
     ),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        "-j",
+        help="Output results as JSON (useful for agents and scripts)",
+    ),
 ) -> None:
     """Search for semantically similar content."""
     search_command(
@@ -140,6 +146,7 @@ def search(
         use_global=use_global,
         repo=repo,
         agent_files=agent_files,
+        json_output=json_output,
     )
 
 

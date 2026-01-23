@@ -172,6 +172,9 @@ lgrep search "tests" --file "test_*.py"
 
 # Hide content snippets
 lgrep search "imports" --no-content
+
+# Output as JSON (useful for agents and scripts)
+lgrep search "authentication" --json
 ```
 
 ### Watch

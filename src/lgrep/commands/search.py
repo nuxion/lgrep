@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 from typing import Optional
@@ -9,9 +10,40 @@ from typing import Optional
 import typer
 
 from lgrep.config import Config, get_index_dir
-from lgrep.core.searcher import create_global_searcher, create_searcher
+from lgrep.core.searcher import SearchHit, create_global_searcher, create_searcher
 from lgrep.processing.filters import find_project_root
 from lgrep.utils.output import console, print_error, print_search_results, print_warning
+
+
+def hits_to_json(hits: list[SearchHit], query: str, duration_ms: float) -> str:
+    """Convert search hits to JSON string."""
+    results = []
+    for hit in hits:
+        result = {
+            "file_path": hit.file_path,
+            "start_line": hit.start_line,
+            "end_line": hit.end_line,
+            "score": round(hit.score, 4),
+            "content": hit.content,
+        }
+        if hit.context_before:
+            result["context_before"] = hit.context_before
+        if hit.context_after:
+            result["context_after"] = hit.context_after
+        if hit.repo_id:
+            result["repo_id"] = hit.repo_id
+            result["repo_name"] = hit.repo_name
+            result["repo_url"] = hit.repo_url
+        if hit.is_agent_file:
+            result["is_agent_file"] = True
+        results.append(result)
+
+    return json.dumps({
+        "query": query,
+        "duration_ms": round(duration_ms, 2),
+        "count": len(results),
+        "results": results,
+    }, indent=2)
 
 
 def search_command(
@@ -92,6 +124,12 @@ def search_command(
         "-a",
         help="Search only agent files (README.md, AGENTS.md, CLAUDE.md)",
     ),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        "-j",
+        help="Output results as JSON (useful for agents and scripts)",
+    ),
 ) -> None:
     """Search for semantically similar content."""
     # Determine if we should use global search
@@ -102,8 +140,11 @@ def search_command(
         from lgrep.repo.registry import GLOBAL_INDEX_DIR, RepoRegistry
 
         if not GLOBAL_INDEX_DIR.exists():
-            print_error("No global index found.")
-            print_warning("Run 'lgrep repo add <url_or_path>' to add repositories.")
+            if json_output:
+                print(json.dumps({"error": "No global index found"}))
+            else:
+                print_error("No global index found.")
+                print_warning("Run 'lgrep repo add <url_or_path>' to add repositories.")
             raise typer.Exit(1)
 
         # Resolve repo name to repo_id if provided
@@ -112,7 +153,10 @@ def search_command(
             registry = RepoRegistry()
             repo_obj = registry.get(repo)
             if not repo_obj:
-                print_error(f"Repository not found: {repo}")
+                if json_output:
+                    print(json.dumps({"error": f"Repository not found: {repo}"}))
+                else:
+                    print_error(f"Repository not found: {repo}")
                 raise typer.Exit(1)
             repo_id = repo_obj.id
 
@@ -125,8 +169,11 @@ def search_command(
             )
 
             if searcher.vector_store.count() == 0:
-                print_error("Global index is empty.")
-                print_warning("Run 'lgrep repo add <url_or_path>' to add repositories.")
+                if json_output:
+                    print(json.dumps({"error": "Global index is empty"}))
+                else:
+                    print_error("Global index is empty.")
+                    print_warning("Run 'lgrep repo add <url_or_path>' to add repositories.")
                 raise typer.Exit(1)
 
             start_time = time.time()
@@ -142,16 +189,22 @@ def search_command(
             )
             duration_ms = (time.time() - start_time) * 1000
 
-            print_search_results(
-                hits=hits,
-                query=query,
-                duration_ms=duration_ms,
-                show_content=not no_content,
-                show_repo=True,
-            )
+            if json_output:
+                print(hits_to_json(hits, query, duration_ms))
+            else:
+                print_search_results(
+                    hits=hits,
+                    query=query,
+                    duration_ms=duration_ms,
+                    show_content=not no_content,
+                    show_repo=True,
+                )
 
         except Exception as e:
-            print_error(str(e))
+            if json_output:
+                print(json.dumps({"error": str(e)}))
+            else:
+                print_error(str(e))
             raise typer.Exit(1)
 
     else:
@@ -160,8 +213,11 @@ def search_command(
 
         index_dir = get_index_dir(project_path)
         if not index_dir.exists():
-            print_error(f"No index found at {index_dir}")
-            print_warning("Run 'lgrep index' first to create an index.")
+            if json_output:
+                print(json.dumps({"error": f"No index found at {index_dir}"}))
+            else:
+                print_error(f"No index found at {index_dir}")
+                print_warning("Run 'lgrep index' first to create an index.")
             raise typer.Exit(1)
 
         try:
@@ -174,8 +230,11 @@ def search_command(
             )
 
             if searcher.vector_store.count() == 0:
-                print_error("Index is empty.")
-                print_warning("Run 'lgrep index' to populate the index.")
+                if json_output:
+                    print(json.dumps({"error": "Index is empty"}))
+                else:
+                    print_error("Index is empty.")
+                    print_warning("Run 'lgrep index' to populate the index.")
                 raise typer.Exit(1)
 
             start_time = time.time()
@@ -188,18 +247,26 @@ def search_command(
                 )
                 duration_ms = (time.time() - start_time) * 1000
 
-                if not files:
-                    console.print(f"\n[yellow]No files found for:[/yellow] {query}")
+                if json_output:
+                    print(json.dumps({
+                        "query": query,
+                        "duration_ms": round(duration_ms, 2),
+                        "count": len(files),
+                        "files": [{"path": f, "score": round(s, 4)} for f, s in files],
+                    }, indent=2))
                 else:
-                    console.print()
-                    for file_path, score in files:
-                        score_percent = score * 100
-                        console.print(
-                            f"[cyan]{file_path}[/cyan] [dim]({score_percent:.1f}%)[/dim]"
-                        )
-                    console.print()
+                    if not files:
+                        console.print(f"\n[yellow]No files found for:[/yellow] {query}")
+                    else:
+                        console.print()
+                        for file_path, score in files:
+                            score_percent = score * 100
+                            console.print(
+                                f"[cyan]{file_path}[/cyan] [dim]({score_percent:.1f}%)[/dim]"
+                            )
+                        console.print()
 
-                console.print(f"[dim]Found {len(files)} files in {duration_ms:.0f}ms[/dim]\n")
+                    console.print(f"[dim]Found {len(files)} files in {duration_ms:.0f}ms[/dim]\n")
 
             else:
                 hits = searcher.search(
@@ -211,13 +278,19 @@ def search_command(
                 )
                 duration_ms = (time.time() - start_time) * 1000
 
-                print_search_results(
-                    hits=hits,
-                    query=query,
-                    duration_ms=duration_ms,
-                    show_content=not no_content,
-                )
+                if json_output:
+                    print(hits_to_json(hits, query, duration_ms))
+                else:
+                    print_search_results(
+                        hits=hits,
+                        query=query,
+                        duration_ms=duration_ms,
+                        show_content=not no_content,
+                    )
 
         except Exception as e:
-            print_error(str(e))
+            if json_output:
+                print(json.dumps({"error": str(e)}))
+            else:
+                print_error(str(e))
             raise typer.Exit(1)
