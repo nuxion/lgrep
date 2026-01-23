@@ -263,6 +263,9 @@ class RepoManager:
     def index_repo(self, repo: Repository) -> "IndexStats":
         """Index a repository into the global index.
 
+        Only indexes files tracked by git to avoid indexing .venv,
+        node_modules, and other untracked files.
+
         Args:
             repo: Repository to index.
 
@@ -270,6 +273,7 @@ class RepoManager:
             IndexStats with indexing results.
         """
         from lgrep.core.indexer import IndexStats, create_global_indexer
+        from lgrep.processing.filters import is_git_repo
 
         repo_path = Path(repo.local_path)
 
@@ -281,10 +285,12 @@ class RepoManager:
         }
 
         # Create indexer and index
+        # Use git_tracked_only if the repo is a git repository
         indexer = create_global_indexer()
         stats = indexer.index_directory(
             directory=repo_path,
             repo_metadata=repo_metadata,
+            git_tracked_only=is_git_repo(repo_path),
         )
 
         # Update last indexed time
@@ -296,13 +302,32 @@ class RepoManager:
     def detect_agent_files(self, repo_path: Path) -> list[str]:
         """Detect agent-relevant files in a repository.
 
+        Only considers git-tracked files if the repo is a git repository.
+
         Args:
             repo_path: Path to the repository.
 
         Returns:
             List of relative paths to agent files.
         """
+        from lgrep.processing.filters import get_git_tracked_files, is_git_repo
+
         agent_files = []
+
+        # If it's a git repo, only check tracked files
+        if is_git_repo(repo_path):
+            tracked_files = get_git_tracked_files(repo_path)
+            if tracked_files:
+                for file_path in tracked_files:
+                    if file_path.name.lower() in AGENT_FILES:
+                        try:
+                            rel_path = str(file_path.relative_to(repo_path))
+                            agent_files.append(rel_path)
+                        except ValueError:
+                            pass
+                return sorted(agent_files)
+
+        # Fallback: scan all files (non-git repos)
         for item in repo_path.rglob("*"):
             if item.is_file() and item.name.lower() in AGENT_FILES:
                 try:

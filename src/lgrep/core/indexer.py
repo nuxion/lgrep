@@ -129,6 +129,7 @@ class Indexer:
         progress_callback: Callable[[str, int, int], None] | None = None,
         batch_size: int = 32,
         repo_metadata: dict[str, Any] | None = None,
+        git_tracked_only: bool = False,
     ) -> IndexStats:
         """Index all files in a directory.
 
@@ -138,6 +139,7 @@ class Indexer:
             batch_size: Number of chunks to embed at once.
             repo_metadata: Optional repository metadata to include in chunks.
                 Expected keys: repo_id, repo_name, repo_url
+            git_tracked_only: If True, only index files tracked by git.
 
         Returns:
             IndexStats with indexing statistics.
@@ -149,6 +151,7 @@ class Indexer:
             root_path=directory,
             include_patterns=self.config.index.include,
             exclude_patterns=self.config.index.exclude,
+            git_tracked_only=git_tracked_only,
         )
 
         files = file_filter.get_files()

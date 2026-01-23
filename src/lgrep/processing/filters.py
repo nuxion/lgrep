@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Iterator
 
@@ -45,6 +46,53 @@ DEFAULT_IGNORE_PATTERNS = [
 ]
 
 
+def is_git_repo(path: Path) -> bool:
+    """Check if a path is inside a git repository.
+
+    Args:
+        path: Path to check.
+
+    Returns:
+        True if the path is in a git repository.
+    """
+    git_dir = path / ".git"
+    return git_dir.exists() and git_dir.is_dir()
+
+
+def get_git_tracked_files(root_path: Path) -> set[Path] | None:
+    """Get all files tracked by git in a repository.
+
+    Args:
+        root_path: Root path of the git repository.
+
+    Returns:
+        Set of absolute paths to tracked files, or None if not a git repo or error.
+    """
+    if not is_git_repo(root_path):
+        return None
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root_path), "ls-files", "-z"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if result.returncode != 0:
+            return None
+
+        # Split by null character and filter empty strings
+        files = result.stdout.split("\0")
+        tracked = set()
+        for f in files:
+            if f:  # Skip empty strings
+                tracked.add((root_path / f).resolve())
+        return tracked
+
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+
+
 class FileFilter:
     """Filter files based on patterns and gitignore rules."""
 
@@ -54,6 +102,7 @@ class FileFilter:
         include_patterns: list[str] | None = None,
         exclude_patterns: list[str] | None = None,
         respect_gitignore: bool = True,
+        git_tracked_only: bool = False,
     ):
         """Initialize the file filter.
 
@@ -62,17 +111,24 @@ class FileFilter:
             include_patterns: Glob patterns for files to include.
             exclude_patterns: Glob patterns for files to exclude.
             respect_gitignore: Whether to respect .gitignore files.
+            git_tracked_only: If True, only include files tracked by git.
         """
         self.root_path = root_path.resolve()
         self.include_patterns = include_patterns
         self.exclude_patterns = exclude_patterns or []
         self.respect_gitignore = respect_gitignore
+        self.git_tracked_only = git_tracked_only
 
         self._include_spec: pathspec.PathSpec | None = None
         self._exclude_spec: pathspec.PathSpec | None = None
         self._gitignore_spec: pathspec.PathSpec | None = None
+        self._git_tracked_files: set[Path] | None = None
 
         self._compile_patterns()
+
+        # Load git tracked files if requested
+        if self.git_tracked_only:
+            self._git_tracked_files = get_git_tracked_files(self.root_path)
 
     def _compile_patterns(self) -> None:
         """Compile glob patterns into pathspec objects."""
@@ -107,10 +163,17 @@ class FileFilter:
         Returns:
             True if the file should be included.
         """
+        resolved_path = path.resolve()
+
         try:
-            rel_path = path.resolve().relative_to(self.root_path)
+            rel_path = resolved_path.relative_to(self.root_path)
         except ValueError:
             return False
+
+        # If git_tracked_only is enabled and we have tracked files, check against them
+        if self.git_tracked_only and self._git_tracked_files is not None:
+            if resolved_path not in self._git_tracked_files:
+                return False
 
         rel_str = str(rel_path)
 
