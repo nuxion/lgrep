@@ -20,15 +20,9 @@ jobs:
           - os: ubuntu-latest
             artifact_name: lgrep
             asset_name: lgrep-linux-amd64
-          - os: macos-latest
-            artifact_name: lgrep
-            asset_name: lgrep-darwin-amd64
           - os: macos-14
             artifact_name: lgrep
             asset_name: lgrep-darwin-arm64
-          - os: windows-latest
-            artifact_name: lgrep.exe
-            asset_name: lgrep-windows-amd64.exe
 
     runs-on: ${{ matrix.os }}
 
@@ -48,7 +42,29 @@ jobs:
 
       - name: Build binary with PyInstaller
         run: |
-          pyinstaller --onefile --name lgrep --clean src/lgrep/cli.py
+          pyinstaller --onefile --name lgrep --clean \
+            --hidden-import=chromadb \
+            --hidden-import=chromadb.telemetry \
+            --hidden-import=chromadb.telemetry.product \
+            --hidden-import=chromadb.telemetry.product.posthog \
+            --hidden-import=chromadb.api \
+            --hidden-import=chromadb.api.segment \
+            --hidden-import=chromadb.db \
+            --hidden-import=chromadb.db.impl \
+            --hidden-import=chromadb.db.impl.sqlite \
+            --hidden-import=chromadb.segment \
+            --hidden-import=chromadb.segment.impl \
+            --hidden-import=chromadb.segment.impl.manager \
+            --hidden-import=chromadb.segment.impl.vector \
+            --hidden-import=chromadb.segment.impl.metadata \
+            --hidden-import=posthog \
+            --hidden-import=onnxruntime \
+            --hidden-import=tokenizers \
+            --hidden-import=huggingface_hub \
+            --collect-all=chromadb \
+            --collect-all=fastembed \
+            --collect-all=onnxruntime \
+            src/lgrep/cli.py
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

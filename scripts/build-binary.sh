@@ -23,6 +23,27 @@ pyinstaller \
     --name lgrep \
     --clean \
     --noconfirm \
+    --hidden-import=chromadb \
+    --hidden-import=chromadb.telemetry \
+    --hidden-import=chromadb.telemetry.product \
+    --hidden-import=chromadb.telemetry.product.posthog \
+    --hidden-import=chromadb.api \
+    --hidden-import=chromadb.api.segment \
+    --hidden-import=chromadb.db \
+    --hidden-import=chromadb.db.impl \
+    --hidden-import=chromadb.db.impl.sqlite \
+    --hidden-import=chromadb.segment \
+    --hidden-import=chromadb.segment.impl \
+    --hidden-import=chromadb.segment.impl.manager \
+    --hidden-import=chromadb.segment.impl.vector \
+    --hidden-import=chromadb.segment.impl.metadata \
+    --hidden-import=posthog \
+    --hidden-import=onnxruntime \
+    --hidden-import=tokenizers \
+    --hidden-import=huggingface_hub \
+    --collect-all=chromadb \
+    --collect-all=fastembed \
+    --collect-all=onnxruntime \
     src/lgrep/cli.py
 
 # Check if build succeeded

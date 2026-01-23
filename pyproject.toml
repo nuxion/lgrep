@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lgrep-cli"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local semantic search CLI tool for code and text files"
 readme = "README.md"
 requires-python = ">=3.10"
