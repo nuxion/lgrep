@@ -4,6 +4,29 @@ A local-first semantic search CLI tool for code and text files. Search your code
 
 ## Installation
 
+### Pre-built Binaries
+
+Download the latest binary for your platform from [GitHub Releases](https://github.com/nuxion/lgrep/releases):
+
+| Platform | Binary |
+|----------|--------|
+| Linux (x64) | `lgrep-linux-amd64` |
+| macOS (Intel) | `lgrep-darwin-amd64` |
+| macOS (Apple Silicon) | `lgrep-darwin-arm64` |
+| Windows (x64) | `lgrep-windows-amd64.exe` |
+
+```bash
+# Linux/macOS: Download and make executable
+curl -L https://github.com/nuxion/lgrep/releases/latest/download/lgrep-linux-amd64 -o lgrep
+chmod +x lgrep
+sudo mv lgrep /usr/local/bin/
+
+# Or on macOS with Apple Silicon
+curl -L https://github.com/nuxion/lgrep/releases/latest/download/lgrep-darwin-arm64 -o lgrep
+chmod +x lgrep
+sudo mv lgrep /usr/local/bin/
+```
+
 ### From PyPI
 
 ```bash
