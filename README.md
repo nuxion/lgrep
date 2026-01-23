@@ -4,7 +4,22 @@ A local-first semantic search CLI tool for code and text files. Search your code
 
 ## Installation
 
-### Using uv (recommended)
+### From PyPI
+
+```bash
+# Using pip
+pip install lgrep-cli
+
+# Using uv
+uv pip install lgrep-cli
+
+# With OpenAI support (optional)
+pip install "lgrep-cli[openai]"
+```
+
+### From Source
+
+#### Using uv (recommended)
 
 [uv](https://github.com/astral-sh/uv) is a fast Python package manager written in Rust.
 
@@ -31,7 +46,7 @@ uv run lgrep index .
 uv run lgrep search "your query"
 ```
 
-### Using pip
+#### Using pip
 
 ```bash
 # Install in editable mode
