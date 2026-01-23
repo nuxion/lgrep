@@ -4,7 +4,22 @@ A local-first semantic search CLI tool for code and text files. Search your code
 
 ## Installation
 
-### Using uv (recommended)
+### From PyPI
+
+```bash
+# Using pip
+pip install lgrep-cli
+
+# Using uv
+uv pip install lgrep-cli
+
+# With OpenAI support (optional)
+pip install "lgrep-cli[openai]"
+```
+
+### From Source
+
+#### Using uv (recommended)
 
 [uv](https://github.com/astral-sh/uv) is a fast Python package manager written in Rust.
 
@@ -31,7 +46,7 @@ uv run lgrep index .
 uv run lgrep search "your query"
 ```
 
-### Using pip
+#### Using pip
 
 ```bash
 # Install in editable mode
@@ -70,6 +85,25 @@ lgrep index .
 
 # 2. Search semantically
 lgrep search "database connection handling"
+```
+
+### Multi-Repository Search
+
+Search across multiple repositories (local folders or GitHub repos):
+
+```bash
+# Add repositories to the global index
+lgrep repo add https://github.com/anthropics/anthropic-cookbook
+lgrep repo add ~/Projects/my-project
+
+# Search across all repositories
+lgrep search "embeddings" --global
+
+# Search a specific repository
+lgrep search "authentication" --repo anthropic-cookbook
+
+# Search only agent files (README.md, AGENTS.md, CLAUDE.md)
+lgrep search "usage instructions" --agent-files
 ```
 
 ## Commands
@@ -155,6 +189,62 @@ lgrep config show
 # Show config file path
 lgrep config path
 ```
+
+### Repo (Multi-Repository Management)
+
+Manage repositories for global cross-repository search:
+
+```bash
+# Add a GitHub repository (clones and indexes automatically)
+lgrep repo add https://github.com/owner/repo
+
+# Add a local folder
+lgrep repo add /path/to/project
+
+# Add a local folder with GitHub URL metadata
+lgrep repo add /path/to/project --url https://github.com/owner/repo
+
+# Specify a branch for GitHub repos
+lgrep repo add https://github.com/owner/repo --branch develop
+
+# List all registered repositories
+lgrep repo list
+
+# Show detailed info about a repository (including agent files)
+lgrep repo info my-repo
+
+# Sync a repository (git pull for remote, re-index for all)
+lgrep repo sync my-repo
+
+# Sync all repositories
+lgrep repo sync
+
+# Remove a repository from the index
+lgrep repo remove my-repo
+```
+
+### Global Search Options
+
+When searching across multiple repositories:
+
+```bash
+# Search all registered repositories
+lgrep search "query" --global
+
+# Search a specific repository by name or ID
+lgrep search "query" --repo my-repo
+
+# Search only agent files (README.md, AGENTS.md, CLAUDE.md)
+lgrep search "query" --agent-files
+
+# Combine filters
+lgrep search "authentication" --repo my-repo --agent-files
+```
+
+Agent files are automatically detected and flagged during indexing. These are files commonly used by AI agents to understand a project:
+- `README.md` - Project documentation
+- `AGENTS.md` - Agent-specific instructions
+- `CLAUDE.md` - Claude-specific instructions
 
 ## Configuration
 
@@ -248,13 +338,29 @@ provider = "openai"
 
 ## Data Storage
 
-All data is stored locally in the `.lgrep/` directory:
+### Local Project Storage
+
+Per-project data is stored in the `.lgrep/` directory within your project:
 
 ```
-.lgrep/
-├── config.toml    # Configuration
-├── index/         # ChromaDB vector store
-└── cache/         # Embedding cache
+your-project/
+└── .lgrep/
+    ├── config.toml    # Configuration
+    ├── index/         # ChromaDB vector store
+    └── cache/         # Embedding cache
+```
+
+### Global Multi-Repository Storage
+
+Multi-repository data is stored in `~/.lgrep/`:
+
+```
+~/.lgrep/
+├── repos.toml     # Repository registry
+├── repos/         # Cloned GitHub repositories
+│   ├── a1b2c3d4/  # Repo ID (hash of URL)
+│   └── ...
+└── index/         # Global ChromaDB index (all repos)
 ```
 
 ## Running Tests

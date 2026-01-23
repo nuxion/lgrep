@@ -192,3 +192,42 @@ class ChromaStore(VectorStore):
         if ids:
             self.delete(ids)
         return len(ids)
+
+    def delete_by_repo(self, repo_id: str) -> int:
+        """Delete all chunks for a repository.
+
+        Args:
+            repo_id: Repository ID.
+
+        Returns:
+            Number of chunks deleted.
+        """
+        ids = self.get_by_metadata("repo_id", repo_id)
+        if ids:
+            self.delete(ids)
+        return len(ids)
+
+    def get_repos(self) -> set[str]:
+        """Get all unique repository IDs in the index."""
+        results = self.collection.get(include=["metadatas"])
+        repos = set()
+        if results["metadatas"]:
+            for meta in results["metadatas"]:
+                if meta and "repo_id" in meta:
+                    repos.add(meta["repo_id"])
+        return repos
+
+    def count_by_repo(self, repo_id: str) -> int:
+        """Count chunks for a specific repository.
+
+        Args:
+            repo_id: Repository ID.
+
+        Returns:
+            Number of chunks for the repository.
+        """
+        results = self.collection.get(
+            where={"repo_id": repo_id},
+            include=[],
+        )
+        return len(results["ids"]) if results["ids"] else 0

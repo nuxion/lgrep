@@ -19,6 +19,7 @@ def print_search_results(
     query: str,
     duration_ms: float,
     show_content: bool = True,
+    show_repo: bool = False,
 ) -> None:
     """Print search results in a formatted way.
 
@@ -27,6 +28,7 @@ def print_search_results(
         query: Original search query.
         duration_ms: Search duration in milliseconds.
         show_content: Whether to show content snippets.
+        show_repo: Whether to show repository information (for multi-repo search).
     """
     if not hits:
         console.print(f"\n[yellow]No results found for:[/yellow] {query}")
@@ -38,10 +40,20 @@ def print_search_results(
     for hit in hits:
         score_color = "green" if hit.score >= 0.8 else "yellow" if hit.score >= 0.6 else "red"
         header = Text()
+
+        # Show repo name if in multi-repo mode
+        if show_repo and hit.repo_name:
+            header.append(f"[{hit.repo_name}] ", style="bold magenta")
+
         header.append(f"./{hit.file_path}", style="bold cyan")
         header.append(f":{hit.start_line}-{hit.end_line}", style="dim")
         header.append("         ", style="")
         header.append(f"({hit.score_percent:.1f}% match)", style=f"bold {score_color}")
+
+        # Add agent file indicator
+        if hit.is_agent_file:
+            header.append(" ", style="")
+            header.append("[AGENT]", style="bold yellow")
 
         console.print(header)
 

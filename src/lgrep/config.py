@@ -180,6 +180,28 @@ def get_cache_dir(project_path: Path | None = None) -> Path:
     return Path.cwd() / LOCAL_CONFIG_DIR / "cache"
 
 
+def get_global_index_dir() -> Path:
+    """Get the global index directory for multi-repo search.
+
+    Returns:
+        Path to ~/.lgrep/index/
+    """
+    path = GLOBAL_CONFIG_DIR / "index"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_repos_dir() -> Path:
+    """Get the directory for cloned repositories.
+
+    Returns:
+        Path to ~/.lgrep/repos/
+    """
+    path = GLOBAL_CONFIG_DIR / "repos"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def ensure_dirs(project_path: Path | None = None) -> tuple[Path, Path]:
     """Ensure index and cache directories exist."""
     index_dir = get_index_dir(project_path)

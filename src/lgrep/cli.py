@@ -10,6 +10,7 @@ import typer
 from lgrep import __version__
 from lgrep.commands.config_cmd import config_app
 from lgrep.commands.index import index_command
+from lgrep.commands.repo import repo_app
 from lgrep.commands.search import search_command
 from lgrep.commands.status import status_command
 from lgrep.commands.watch import watch_command
@@ -105,6 +106,24 @@ def search(
         "--model",
         help="Embedding model name",
     ),
+    use_global: bool = typer.Option(
+        False,
+        "--global",
+        "-g",
+        help="Search the global multi-repository index",
+    ),
+    repo: Optional[str] = typer.Option(
+        None,
+        "--repo",
+        "-r",
+        help="Filter results to a specific repository (name or ID)",
+    ),
+    agent_files: bool = typer.Option(
+        False,
+        "--agent-files",
+        "-a",
+        help="Search only agent files (README.md, AGENTS.md, CLAUDE.md)",
+    ),
 ) -> None:
     """Search for semantically similar content."""
     search_command(
@@ -118,6 +137,9 @@ def search(
         files_only=files_only,
         provider=provider,
         model=model,
+        use_global=use_global,
+        repo=repo,
+        agent_files=agent_files,
     )
 
 
@@ -215,6 +237,7 @@ def status(
 
 
 app.add_typer(config_app, name="config")
+app.add_typer(repo_app, name="repo")
 
 
 if __name__ == "__main__":

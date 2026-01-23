@@ -3,8 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lgrep"
-version = "0.1.0"
+name = "lgrep-cli"
+version = "0.1.1"
 description = "Local semantic search CLI tool for code and text files"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -33,6 +33,7 @@ dependencies = [
     "watchdog>=3.0.0",
     "pathspec>=0.11.0",
     "tomli>=2.0.0",
+    "tomli-w>=1.0.0",
     "numpy>=1.24.0",
     "chardet>=5.0.0",
 ]
@@ -53,8 +54,8 @@ dev = [
 lgrep = "lgrep.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/example/lgrep"
-Repository = "https://github.com/example/lgrep"
+Homepage = "https://github.com/nuxion/lgrep"
+Repository = "https://github.com/nuxion/lgrep"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lgrep"]
